@@ -1,0 +1,5 @@
+{
+  "name": "Hotel Manager Pro",
+  "description": "A comprehensive hotel management system featuring dashboard analytics, room management, timeline-based booking visualization, and staff permission controls.",
+  "requestFramePermissions": []
+}
