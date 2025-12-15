@@ -52,10 +52,22 @@ export interface Collaborator {
   commissionRate: number;
 }
 
+export interface User extends Collaborator {
+  username: string;
+  passwordHash: string; // Trong thực tế sẽ lưu hash, ở đây demo lưu plain hoặc simple hash
+}
+
 export interface Expense {
   id: string;
   date: string;
   category: string;
   amount: number;
   description: string;
+  facilityName: string;
+}
+
+export interface Setting {
+  key: string;
+  value: string;
+  description?: string;
 }

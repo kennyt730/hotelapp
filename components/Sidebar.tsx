@@ -1,23 +1,30 @@
 import React from 'react';
 import { LayoutDashboard, CalendarDays, BedDouble, Users, Receipt, FileBarChart, Settings, LogOut, Hotel } from 'lucide-react';
+import { User, UserRole } from '../types';
 
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   isOpen: boolean;
   toggleSidebar: () => void;
+  currentUser: User;
+  onLogout: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, isOpen, toggleSidebar }) => {
-  const menuItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { id: 'bookings', label: 'Đặt phòng', icon: <CalendarDays size={20} /> },
-    { id: 'rooms', label: 'Phòng', icon: <BedDouble size={20} /> },
-    { id: 'collaborators', label: 'Nhân viên', icon: <Users size={20} /> },
-    { id: 'expenses', label: 'Chi phí', icon: <Receipt size={20} /> },
-    { id: 'reports', label: 'Báo cáo', icon: <FileBarChart size={20} /> },
-    { id: 'settings', label: 'Cài đặt', icon: <Settings size={20} /> },
+const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, isOpen, toggleSidebar, currentUser, onLogout }) => {
+  // Define all possible menu items
+  const allMenuItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} />, roles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF] },
+    { id: 'bookings', label: 'Đặt phòng', icon: <CalendarDays size={20} />, roles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF] },
+    { id: 'rooms', label: 'Phòng', icon: <BedDouble size={20} />, roles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.STAFF] },
+    { id: 'collaborators', label: 'Nhân viên', icon: <Users size={20} />, roles: [UserRole.ADMIN, UserRole.MANAGER] },
+    { id: 'expenses', label: 'Chi phí', icon: <Receipt size={20} />, roles: [UserRole.ADMIN, UserRole.MANAGER] },
+    { id: 'reports', label: 'Báo cáo', icon: <FileBarChart size={20} />, roles: [UserRole.ADMIN, UserRole.MANAGER] },
+    { id: 'settings', label: 'Cài đặt', icon: <Settings size={20} />, roles: [UserRole.ADMIN] },
   ];
+
+  // Filter items based on current user role
+  const menuItems = allMenuItems.filter(item => item.roles.includes(currentUser.role));
 
   return (
     <aside 
@@ -28,7 +35,12 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, isOpen, togg
       <div className="flex items-center justify-between p-4 border-b border-white/10">
         <div className={`flex items-center gap-3 ${!isOpen && 'justify-center w-full'}`}>
           <Hotel size={28} />
-          {isOpen && <h2 className="text-xl font-bold whitespace-nowrap">Hotel Pro</h2>}
+          {isOpen && (
+             <div className="overflow-hidden">
+                <h2 className="text-lg font-bold whitespace-nowrap">Hotel Pro</h2>
+                <p className="text-xs text-blue-200 truncate">{currentUser.name}</p>
+             </div>
+          )}
         </div>
         <button onClick={toggleSidebar} className="lg:hidden">
             x
@@ -54,7 +66,10 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, isOpen, togg
       </nav>
 
       <div className="absolute bottom-4 left-0 w-full px-2">
-         <button className={`flex items-center gap-4 px-4 py-3 rounded-lg hover:bg-red-500/20 text-red-100 hover:text-white transition-colors w-full ${!isOpen ? 'justify-center' : ''}`}>
+         <button 
+            onClick={onLogout}
+            className={`flex items-center gap-4 px-4 py-3 rounded-lg hover:bg-red-500/20 text-red-100 hover:text-white transition-colors w-full ${!isOpen ? 'justify-center' : ''}`}
+         >
             <LogOut size={20} />
             {isOpen && <span>Đăng xuất</span>}
          </button>

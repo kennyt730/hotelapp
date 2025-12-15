@@ -1,14 +1,15 @@
 import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { Booking, Room, RoomStatus } from '../types';
+import { Booking, Room, RoomStatus, User, UserRole } from '../types';
 import { Users, DoorOpen, DollarSign, Activity } from 'lucide-react';
 
 interface DashboardProps {
   bookings: Booking[];
   rooms: Room[];
+  currentUser: User;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({ bookings, rooms }) => {
+const Dashboard: React.FC<DashboardProps> = ({ bookings, rooms, currentUser }) => {
   // Calculations
   const totalRevenue = bookings.reduce((sum, b) => sum + b.totalPrice, 0);
   const occupiedRooms = rooms.filter(r => r.status === RoomStatus.OCCUPIED).length;
@@ -44,20 +45,26 @@ const Dashboard: React.FC<DashboardProps> = ({ bookings, rooms }) => {
     </div>
   );
 
+  const isAdminOrManager = currentUser.role === UserRole.ADMIN || currentUser.role === UserRole.MANAGER;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold text-gray-800">Dashboard</h2>
-        <div className="text-sm text-gray-500">Cập nhật: {new Date().toLocaleTimeString()}</div>
+        <div className="text-sm text-gray-500">Xin chào, {currentUser.name}</div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard 
-          title="Doanh thu hôm nay" 
-          value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(totalRevenue)} 
-          icon={<DollarSign size={24} />}
-          color="bg-blue-500"
-        />
+      <div className={`grid grid-cols-1 md:grid-cols-2 ${isAdminOrManager ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-6`}>
+        {/* Only Admin sees Revenue */}
+        {isAdminOrManager && (
+            <StatCard 
+            title="Doanh thu hôm nay" 
+            value={new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(totalRevenue)} 
+            icon={<DollarSign size={24} />}
+            color="bg-blue-500"
+            />
+        )}
+        
         <StatCard 
           title="Khách đang ở" 
           value={String(occupiedRooms)} 
@@ -79,20 +86,30 @@ const Dashboard: React.FC<DashboardProps> = ({ bookings, rooms }) => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 lg:col-span-2">
-          <h3 className="text-lg font-semibold mb-4 text-gray-800">Doanh thu 7 ngày qua</h3>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={revenueData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                <YAxis axisLine={false} tickLine={false} tickFormatter={(value) => `${value/1000}k`} />
-                <Tooltip formatter={(value) => new Intl.NumberFormat('vi-VN').format(Number(value)) + ' đ'} />
-                <Bar dataKey="amount" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        {/* Only Admin sees Revenue Chart */}
+        {isAdminOrManager ? (
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 lg:col-span-2">
+            <h3 className="text-lg font-semibold mb-4 text-gray-800">Doanh thu 7 ngày qua</h3>
+            <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={revenueData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="name" axisLine={false} tickLine={false} />
+                    <YAxis axisLine={false} tickLine={false} tickFormatter={(value) => `${value/1000}k`} />
+                    <Tooltip formatter={(value) => new Intl.NumberFormat('vi-VN').format(Number(value)) + ' đ'} />
+                    <Bar dataKey="amount" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+                </ResponsiveContainer>
+            </div>
+            </div>
+        ) : (
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 lg:col-span-2 flex items-center justify-center bg-gray-50">
+                <div className="text-center text-gray-500">
+                    <Activity size={48} className="mx-auto mb-2 opacity-50" />
+                    <p>Bạn không có quyền xem báo cáo doanh thu</p>
+                </div>
+            </div>
+        )}
 
         <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
           <h3 className="text-lg font-semibold mb-4 text-gray-800">Nguồn khách</h3>

@@ -1,4 +1,4 @@
-import { Room, RoomStatus, UserRole, Collaborator, Booking } from '../types';
+import { Room, RoomStatus, UserRole, Collaborator, Booking, User, Expense, Setting } from '../types';
 
 export const mockRooms: Room[] = [
   { id: '1', code: '101', facilityName: 'Cơ sở 1', status: RoomStatus.CLEAN, price: 300000, type: 'Single' },
@@ -12,6 +12,21 @@ export const mockCollaborators: Collaborator[] = [
   { id: '1', name: 'Nguyễn Văn Admin', role: UserRole.ADMIN, color: '#3782f4', commissionRate: 0 },
   { id: '2', name: 'Trần Thị Sale', role: UserRole.STAFF, color: '#24c560', commissionRate: 10 },
   { id: '3', name: 'Lê Quản Lý', role: UserRole.MANAGER, color: '#f99d07', commissionRate: 5 },
+];
+
+// MOCK USERS FOR LOGIN
+// Password mặc định là '123456' cho demo
+export const mockUsers: User[] = [
+  { 
+    ...mockCollaborators[0], 
+    username: 'admin', 
+    passwordHash: '123456' 
+  },
+  { 
+    ...mockCollaborators[1], 
+    username: 'staff', 
+    passwordHash: '123456' 
+  }
 ];
 
 const today = new Date();
@@ -51,4 +66,16 @@ export const mockBookings: Booking[] = [
     payments: [],
     note: 'Nghỉ giờ'
   }
+];
+
+export const mockExpenses: Expense[] = [
+  { id: 'EX001', date: new Date().toISOString(), facilityName: 'Cơ sở 1', category: 'Điện nước', amount: 1500000, description: 'Tiền điện tháng 5' },
+  { id: 'EX002', date: new Date().toISOString(), facilityName: 'Cơ sở 2', category: 'Vật tư', amount: 500000, description: 'Mua nước tẩy rửa' },
+];
+
+export const mockSettings: Setting[] = [
+  { key: 'hotel_name', value: 'Hotel Manager Pro', description: 'Tên hiển thị của khách sạn' },
+  { key: 'checkin_time', value: '14:00', description: 'Giờ check-in mặc định' },
+  { key: 'checkout_time', value: '12:00', description: 'Giờ check-out mặc định' },
+  { key: 'currency', value: 'VND', description: 'Đơn vị tiền tệ' },
 ];
