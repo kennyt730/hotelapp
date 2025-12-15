@@ -1,17 +1,37 @@
-import React from 'react';
-import { Collaborator, UserRole } from '../types';
-import { Shield, ShieldAlert, User, Percent, Mail, Phone } from 'lucide-react';
+import React, { useState } from 'react';
+import { Collaborator, UserRole, User } from '../types';
+import { Shield, ShieldAlert, User as UserIcon, Percent, Mail, Phone, Edit, Trash2, Plus, X } from 'lucide-react';
 
 interface CollaboratorsProps {
   collaborators: Collaborator[];
+  onSave: (data: Partial<Collaborator>) => void;
+  onDelete: (id: string) => void;
+  currentUser: User;
 }
 
-const Collaborators: React.FC<CollaboratorsProps> = ({ collaborators }) => {
+const Collaborators: React.FC<CollaboratorsProps> = ({ collaborators, onSave, onDelete, currentUser }) => {
+  const isAdmin = currentUser.role === UserRole.ADMIN;
+  
+  // Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  
+  const defaultFormData: Partial<Collaborator> = {
+    name: '',
+    role: UserRole.STAFF,
+    color: '#24c560',
+    commissionRate: 0,
+    phone: '',
+    email: ''
+  };
+  
+  const [formData, setFormData] = useState(defaultFormData);
+
   const getRoleIcon = (role: UserRole) => {
     switch (role) {
       case UserRole.ADMIN: return <ShieldAlert className="text-red-500" size={18} />;
       case UserRole.MANAGER: return <Shield className="text-blue-500" size={18} />;
-      default: return <User className="text-gray-500" size={18} />;
+      default: return <UserIcon className="text-gray-500" size={18} />;
     }
   };
 
@@ -24,13 +44,50 @@ const Collaborators: React.FC<CollaboratorsProps> = ({ collaborators }) => {
     }
   };
 
+  const handleOpenCreate = () => {
+    setEditingId(null);
+    setFormData(defaultFormData);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (collab: Collaborator) => {
+    setEditingId(collab.id);
+    setFormData({
+      name: collab.name,
+      role: collab.role,
+      color: collab.color,
+      commissionRate: collab.commissionRate,
+      phone: collab.phone || '',
+      email: collab.email || ''
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave({
+      id: editingId || undefined,
+      ...formData
+    });
+    setIsModalOpen(false);
+  };
+
+  const handleDelete = (id: string) => {
+      onDelete(id);
+  };
+
   return (
     <div className="space-y-6">
        <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold text-gray-800">Quản lý nhân viên</h2>
-        <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
-            + Thêm nhân viên
-        </button>
+        {isAdmin && (
+            <button 
+                onClick={handleOpenCreate}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+            >
+                <Plus size={16} /> Thêm nhân viên
+            </button>
+        )}
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
@@ -76,21 +133,144 @@ const Collaborators: React.FC<CollaboratorsProps> = ({ collaborators }) => {
                 <td className="px-6 py-4">
                     <div className="flex flex-col gap-1 text-gray-500">
                         <div className="flex items-center gap-2 text-xs">
-                            <Phone size={14} /> 0987 *** ***
+                            <Phone size={14} /> {collab.phone || 'N/A'}
                         </div>
                         <div className="flex items-center gap-2 text-xs">
-                            <Mail size={14} /> staff@hotel.com
+                            <Mail size={14} /> {collab.email || 'N/A'}
                         </div>
                     </div>
                 </td>
                 <td className="px-6 py-4 text-right">
-                    <button className="text-blue-600 hover:text-blue-800 text-sm font-medium">Sửa</button>
+                    {isAdmin && (
+                        <div className="flex items-center justify-end gap-2">
+                             <button 
+                                onClick={() => handleOpenEdit(collab)}
+                                className="p-1 hover:bg-blue-50 text-blue-600 rounded transition-colors"
+                             >
+                                <Edit size={16} />
+                             </button>
+                             <button 
+                                onClick={() => handleDelete(collab.id)}
+                                className="p-1 hover:bg-red-50 text-red-600 rounded transition-colors"
+                             >
+                                <Trash2 size={16} />
+                             </button>
+                        </div>
+                    )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+       {/* Add/Edit Modal */}
+       {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+              <h3 className="text-lg font-bold text-gray-800">
+                  {editingId ? 'Sửa nhân viên' : 'Thêm nhân viên mới'}
+              </h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                <X size={20} />
+              </button>
+            </div>
+            
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+               <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Họ và tên</label>
+                  <input 
+                    required
+                    type="text" 
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    value={formData.name}
+                    onChange={e => setFormData({...formData, name: e.target.value})}
+                    placeholder="VD: Nguyễn Văn A"
+                  />
+               </div>
+               
+               <div className="grid grid-cols-2 gap-4">
+                   <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Vai trò</label>
+                      <select 
+                        className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={formData.role}
+                        onChange={e => setFormData({...formData, role: e.target.value as UserRole})}
+                      >
+                          {Object.values(UserRole).map(role => (
+                              <option key={role} value={role}>{role}</option>
+                          ))}
+                      </select>
+                   </div>
+                   <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Màu đại diện</label>
+                      <div className="flex items-center gap-2">
+                          <input 
+                            type="color" 
+                            className="h-10 w-10 p-0 border-0 rounded cursor-pointer"
+                            value={formData.color}
+                            onChange={e => setFormData({...formData, color: e.target.value})}
+                          />
+                          <span className="text-xs text-gray-500">{formData.color}</span>
+                      </div>
+                   </div>
+               </div>
+
+               <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Hoa hồng (%)</label>
+                  <input 
+                    type="number"
+                    min="0"
+                    max="100" 
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                    value={formData.commissionRate}
+                    onChange={e => setFormData({...formData, commissionRate: Number(e.target.value)})}
+                  />
+               </div>
+
+               <div className="grid grid-cols-2 gap-4">
+                   <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Số điện thoại</label>
+                      <input 
+                        type="text" 
+                        className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={formData.phone}
+                        onChange={e => setFormData({...formData, phone: e.target.value})}
+                        placeholder="09..."
+                      />
+                   </div>
+                   <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                      <input 
+                        type="email" 
+                        className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={formData.email}
+                        onChange={e => setFormData({...formData, email: e.target.value})}
+                        placeholder="example@mail.com"
+                      />
+                   </div>
+               </div>
+
+               <div className="pt-4 flex items-center justify-end gap-3">
+                    <button 
+                        type="button"
+                        onClick={() => setIsModalOpen(false)}
+                        className="px-4 py-2 text-gray-700 font-medium hover:bg-gray-100 rounded-lg transition-colors"
+                    >
+                        Hủy bỏ
+                    </button>
+                    <button 
+                        type="submit"
+                        className="px-4 py-2 bg-blue-600 text-white font-medium hover:bg-blue-700 rounded-lg shadow-sm transition-colors"
+                    >
+                        Lưu thông tin
+                    </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -50,6 +50,8 @@ export interface Collaborator {
   role: UserRole;
   color: string;
   commissionRate: number;
+  phone?: string;
+  email?: string;
 }
 
 export interface User extends Collaborator {

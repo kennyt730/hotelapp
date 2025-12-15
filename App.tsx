@@ -11,6 +11,16 @@ import { Booking, Room, Collaborator, RoomStatus, User, UserRole, Expense, Setti
 import { mockBookings, mockRooms, mockCollaborators, mockExpenses, mockSettings } from './services/mockData';
 import { Menu } from 'lucide-react';
 
+// Storage Keys
+const STORAGE_KEYS = {
+  BOOKINGS: 'hotel_pro_bookings',
+  ROOMS: 'hotel_pro_rooms',
+  COLLABORATORS: 'hotel_pro_collaborators',
+  EXPENSES: 'hotel_pro_expenses',
+  SETTINGS: 'hotel_pro_settings',
+  USER: 'hotel_pro_user'
+};
+
 const App: React.FC = () => {
   // Authentication State
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -26,10 +36,30 @@ const App: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [settings, setSettings] = useState<Setting[]>([]);
 
+  // Helper to load data with fallback to mock
+  const loadData = (key: string, fallback: any) => {
+    try {
+        const item = localStorage.getItem(key);
+        return item ? JSON.parse(item) : fallback;
+    } catch (e) {
+        console.error(`Error loading key ${key}`, e);
+        return fallback;
+    }
+  };
+
+  // Helper to save data
+  const saveData = (key: string, data: any) => {
+      try {
+          localStorage.setItem(key, JSON.stringify(data));
+      } catch (e) {
+          console.error(`Error saving key ${key}`, e);
+      }
+  };
+
   // Simulate loading data and validating session
   useEffect(() => {
-    // 1. Session Validation (Simulated with localStorage)
-    const storedUser = localStorage.getItem('hotel_pro_user');
+    // 1. Session Validation
+    const storedUser = localStorage.getItem(STORAGE_KEYS.USER);
     if (storedUser) {
         setCurrentUser(JSON.parse(storedUser));
     }
@@ -39,30 +69,37 @@ const App: React.FC = () => {
   useEffect(() => {
     if (!currentUser) return;
 
-    // Load common data
-    setRooms(mockRooms);
-    setCollaborators(mockCollaborators);
-    setSettings(mockSettings);
+    // Load ALL data from LocalStorage or Fallback to Mock
+    const allRooms = loadData(STORAGE_KEYS.ROOMS, mockRooms);
+    const allCollaborators = loadData(STORAGE_KEYS.COLLABORATORS, mockCollaborators);
+    const allSettings = loadData(STORAGE_KEYS.SETTINGS, mockSettings);
+    const allBookings = loadData(STORAGE_KEYS.BOOKINGS, mockBookings);
+    const allExpenses = loadData(STORAGE_KEYS.EXPENSES, mockExpenses);
 
-    // Filter Sensitive Data
+    // Set State
+    setRooms(allRooms);
+    setCollaborators(allCollaborators);
+    setSettings(allSettings);
+
+    // Role-based visibility
+    // Note: We maintain internal state. Saving relies on updating the full list from state.
     if (currentUser.role === UserRole.ADMIN || currentUser.role === UserRole.MANAGER) {
-        setBookings(mockBookings);
-        setExpenses(mockExpenses);
+        setBookings(allBookings);
+        setExpenses(allExpenses);
     } else if (currentUser.role === UserRole.STAFF) {
-        setBookings(mockBookings); 
-        // Staff don't see expenses
-        setExpenses([]);
+        setBookings(allBookings); // Staff sees all bookings
+        setExpenses([]); // Staff doesn't see expenses
     }
   }, [currentUser]);
 
   const handleLogin = (user: User) => {
     setCurrentUser(user);
-    localStorage.setItem('hotel_pro_user', JSON.stringify(user));
+    localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
-    localStorage.removeItem('hotel_pro_user');
+    localStorage.removeItem(STORAGE_KEYS.USER);
     setBookings([]);
     setExpenses([]);
   };
@@ -71,12 +108,15 @@ const App: React.FC = () => {
 
   // Room Handlers
   const handleRoomStatusChange = (roomId: string, newStatus: RoomStatus) => {
-    setRooms(prev => prev.map(r => r.id === roomId ? { ...r, status: newStatus } : r));
+    const updatedRooms = rooms.map(r => r.id === roomId ? { ...r, status: newStatus } : r);
+    setRooms(updatedRooms);
+    saveData(STORAGE_KEYS.ROOMS, updatedRooms);
   };
 
   const handleSaveRoom = (roomData: Partial<Room>) => {
+    let updatedRooms;
     if (roomData.id) {
-        setRooms(prev => prev.map(r => r.id === roomData.id ? { ...r, ...roomData } as Room : r));
+        updatedRooms = rooms.map(r => r.id === roomData.id ? { ...r, ...roomData } as Room : r);
     } else {
         const newRoom: Room = {
             id: String(Date.now()),
@@ -86,19 +126,27 @@ const App: React.FC = () => {
             price: roomData.price || 0,
             type: roomData.type || 'Standard'
         };
-        setRooms(prev => [...prev, newRoom]);
+        updatedRooms = [...rooms, newRoom];
     }
+    setRooms(updatedRooms);
+    saveData(STORAGE_KEYS.ROOMS, updatedRooms);
   };
 
   const handleDeleteRoom = (id: string) => {
     if (window.confirm('Bạn có chắc chắn muốn xóa phòng này không?')) {
-        setRooms(prev => prev.filter(r => r.id !== id));
+        const updatedRooms = rooms.filter(r => r.id !== id);
+        setRooms(updatedRooms);
+        saveData(STORAGE_KEYS.ROOMS, updatedRooms);
     }
   };
 
   // Booking Handlers
   const handleSaveBooking = (bookingData: Partial<Booking>) => {
     if (!currentUser) return;
+
+    // Copy current list to avoid mutation issues
+    let updatedBookings = [...bookings];
+    let newBookingId = bookingData.id;
 
     if (bookingData.id && bookings.find(b => b.id === bookingData.id)) {
         const existingBooking = bookings.find(b => b.id === bookingData.id);
@@ -110,10 +158,11 @@ const App: React.FC = () => {
             return;
         }
 
-        setBookings(prev => prev.map(b => b.id === bookingData.id ? { ...b, ...bookingData } as Booking : b));
+        updatedBookings = updatedBookings.map(b => b.id === bookingData.id ? { ...b, ...bookingData } as Booking : b);
     } else {
+        newBookingId = `BK${Date.now()}`;
         const newBooking: Booking = {
-            id: `BK${Date.now()}`,
+            id: newBookingId,
             createdDate: new Date().toISOString(),
             facilityName: bookingData.facilityName || '',
             roomCode: bookingData.roomCode || '',
@@ -128,15 +177,23 @@ const App: React.FC = () => {
             payments: [],
             note: bookingData.note || ''
         };
-        
-        setBookings(prev => [...prev, newBooking]);
-        
-        // Auto update room status
+        updatedBookings = [...updatedBookings, newBooking];
+    }
+    
+    // Save Bookings
+    setBookings(updatedBookings);
+    saveData(STORAGE_KEYS.BOOKINGS, updatedBookings);
+
+    // Auto update room status Logic
+    if (!bookingData.id || (bookingData.id && !bookings.find(b => b.id === bookingData.id))) {
+        // Only on create
         const now = new Date();
-        const checkIn = new Date(newBooking.checkIn);
+        const checkIn = new Date(bookingData.checkIn || '');
         if (Math.abs(now.getTime() - checkIn.getTime()) < 3600000) { 
-             const room = rooms.find(r => r.facilityName === newBooking.facilityName && r.code === newBooking.roomCode);
-             if (room) handleRoomStatusChange(room.id, RoomStatus.OCCUPIED);
+             const room = rooms.find(r => r.facilityName === bookingData.facilityName && r.code === bookingData.roomCode);
+             if (room) {
+                 handleRoomStatusChange(room.id, RoomStatus.OCCUPIED);
+             }
         }
     }
   };
@@ -156,14 +213,53 @@ const App: React.FC = () => {
      }
 
      if (window.confirm("Bạn có chắc chắn muốn xóa booking này?")) {
-        setBookings(prev => prev.filter(b => b.id !== bookingId));
+        const updatedBookings = bookings.filter(b => b.id !== bookingId);
+        setBookings(updatedBookings);
+        saveData(STORAGE_KEYS.BOOKINGS, updatedBookings);
      }
+  };
+
+  // Collaborator Handlers
+  const handleSaveCollaborator = (collabData: Partial<Collaborator>) => {
+    if (currentUser?.role !== UserRole.ADMIN) {
+        alert("Chỉ Admin mới có quyền quản lý nhân viên!");
+        return;
+    }
+
+    let updatedCollaborators;
+    if (collabData.id) {
+        updatedCollaborators = collaborators.map(c => c.id === collabData.id ? { ...c, ...collabData } as Collaborator : c);
+    } else {
+        const newCollab: Collaborator = {
+            id: String(Date.now()),
+            name: collabData.name || 'New Staff',
+            role: collabData.role || UserRole.STAFF,
+            color: collabData.color || '#cccccc',
+            commissionRate: collabData.commissionRate || 0,
+            phone: collabData.phone || '',
+            email: collabData.email || ''
+        };
+        updatedCollaborators = [...collaborators, newCollab];
+    }
+    setCollaborators(updatedCollaborators);
+    saveData(STORAGE_KEYS.COLLABORATORS, updatedCollaborators);
+  };
+
+  const handleDeleteCollaborator = (id: string) => {
+    if (currentUser?.role !== UserRole.ADMIN) return;
+    
+    if (window.confirm('Xóa nhân viên này? Dữ liệu liên quan có thể bị ảnh hưởng.')) {
+        const updatedCollaborators = collaborators.filter(c => c.id !== id);
+        setCollaborators(updatedCollaborators);
+        saveData(STORAGE_KEYS.COLLABORATORS, updatedCollaborators);
+    }
   };
 
   // Expense Handlers
   const handleSaveExpense = (expenseData: Partial<Expense>) => {
+      let updatedExpenses;
       if (expenseData.id) {
-          setExpenses(prev => prev.map(e => e.id === expenseData.id ? { ...e, ...expenseData } as Expense : e));
+          updatedExpenses = expenses.map(e => e.id === expenseData.id ? { ...e, ...expenseData } as Expense : e);
       } else {
           const newExpense: Expense = {
               id: `EX${Date.now()}`,
@@ -173,19 +269,25 @@ const App: React.FC = () => {
               amount: expenseData.amount || 0,
               description: expenseData.description || ''
           };
-          setExpenses(prev => [...prev, newExpense]);
+          updatedExpenses = [...expenses, newExpense];
       }
+      setExpenses(updatedExpenses);
+      saveData(STORAGE_KEYS.EXPENSES, updatedExpenses);
   };
 
   const handleDeleteExpense = (id: string) => {
       if (window.confirm('Xóa khoản chi này?')) {
-          setExpenses(prev => prev.filter(e => e.id !== id));
+          const updatedExpenses = expenses.filter(e => e.id !== id);
+          setExpenses(updatedExpenses);
+          saveData(STORAGE_KEYS.EXPENSES, updatedExpenses);
       }
   };
 
   // Setting Handler
   const handleSaveSetting = (key: string, value: string) => {
-      setSettings(prev => prev.map(s => s.key === key ? { ...s, value } : s));
+      const updatedSettings = settings.map(s => s.key === key ? { ...s, value } : s);
+      setSettings(updatedSettings);
+      saveData(STORAGE_KEYS.SETTINGS, updatedSettings);
   };
 
   // --- RENDER ---
@@ -218,7 +320,14 @@ const App: React.FC = () => {
         );
       case 'collaborators':
         if (currentUser.role === UserRole.STAFF) return <div className="p-8 text-red-500">Bạn không có quyền truy cập</div>;
-        return <Collaborators collaborators={collaborators} />;
+        return (
+            <Collaborators 
+                collaborators={collaborators} 
+                onSave={handleSaveCollaborator} 
+                onDelete={handleDeleteCollaborator} 
+                currentUser={currentUser}
+            />
+        );
       case 'expenses':
         if (currentUser.role === UserRole.STAFF) return <div className="p-8 text-red-500">Bạn không có quyền truy cập</div>;
         return (

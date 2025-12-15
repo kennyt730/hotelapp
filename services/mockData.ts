@@ -9,9 +9,9 @@ export const mockRooms: Room[] = [
 ];
 
 export const mockCollaborators: Collaborator[] = [
-  { id: '1', name: 'Nguyễn Văn Admin', role: UserRole.ADMIN, color: '#3782f4', commissionRate: 0 },
-  { id: '2', name: 'Trần Thị Sale', role: UserRole.STAFF, color: '#24c560', commissionRate: 10 },
-  { id: '3', name: 'Lê Quản Lý', role: UserRole.MANAGER, color: '#f99d07', commissionRate: 5 },
+  { id: '1', name: 'Nguyễn Văn Admin', role: UserRole.ADMIN, color: '#3782f4', commissionRate: 0, phone: '0901234567', email: 'admin@hotel.com' },
+  { id: '2', name: 'Trần Thị Sale', role: UserRole.STAFF, color: '#24c560', commissionRate: 10, phone: '0909888777', email: 'sale@hotel.com' },
+  { id: '3', name: 'Lê Quản Lý', role: UserRole.MANAGER, color: '#f99d07', commissionRate: 5, phone: '0912345678', email: 'manager@hotel.com' },
 ];
 
 // MOCK USERS FOR LOGIN
