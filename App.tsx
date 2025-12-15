@@ -7,8 +7,9 @@ import Expenses from './components/Expenses';
 import Settings from './components/Settings';
 import Collaborators from './components/Collaborators';
 import Login from './components/Login';
+import ChangePassword from './components/ChangePassword';
 import { Booking, Room, Collaborator, RoomStatus, User, UserRole, Expense, Setting } from './types';
-import { mockBookings, mockRooms, mockCollaborators, mockExpenses, mockSettings } from './services/mockData';
+import { mockBookings, mockRooms, mockCollaborators, mockExpenses, mockSettings, mockUsers } from './services/mockData';
 import { Menu } from 'lucide-react';
 
 // Storage Keys
@@ -18,7 +19,8 @@ const STORAGE_KEYS = {
   COLLABORATORS: 'hotel_pro_collaborators',
   EXPENSES: 'hotel_pro_expenses',
   SETTINGS: 'hotel_pro_settings',
-  USER: 'hotel_pro_user'
+  USERS: 'hotel_pro_users',
+  CURRENT_USER: 'hotel_pro_current_user'
 };
 
 const App: React.FC = () => {
@@ -35,6 +37,7 @@ const App: React.FC = () => {
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [settings, setSettings] = useState<Setting[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
 
   // Helper to load data with fallback to mock
   const loadData = (key: string, fallback: any) => {
@@ -59,13 +62,17 @@ const App: React.FC = () => {
   // Simulate loading data and validating session
   useEffect(() => {
     // 1. Session Validation
-    const storedUser = localStorage.getItem(STORAGE_KEYS.USER);
+    const storedUser = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
     if (storedUser) {
         setCurrentUser(JSON.parse(storedUser));
     }
+
+    // 2. Load Users for Login check (must be available before login)
+    const allUsers = loadData(STORAGE_KEYS.USERS, mockUsers);
+    setUsers(allUsers);
   }, []);
 
-  // 2. Data Loading Logic - Role Based
+  // 3. Data Loading Logic - Role Based (Triggered when currentUser changes)
   useEffect(() => {
     if (!currentUser) return;
 
@@ -82,26 +89,41 @@ const App: React.FC = () => {
     setSettings(allSettings);
 
     // Role-based visibility
-    // Note: We maintain internal state. Saving relies on updating the full list from state.
     if (currentUser.role === UserRole.ADMIN || currentUser.role === UserRole.MANAGER) {
         setBookings(allBookings);
         setExpenses(allExpenses);
     } else if (currentUser.role === UserRole.STAFF) {
-        setBookings(allBookings); // Staff sees all bookings
-        setExpenses([]); // Staff doesn't see expenses
+        setBookings(allBookings);
+        setExpenses([]); 
     }
   }, [currentUser]);
 
   const handleLogin = (user: User) => {
     setCurrentUser(user);
-    localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+    localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(user));
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
-    localStorage.removeItem(STORAGE_KEYS.USER);
+    localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
     setBookings([]);
     setExpenses([]);
+  };
+
+  const handleChangePassword = (newPassword: string) => {
+      if (!currentUser) return;
+
+      // 1. Update Current User State
+      const updatedUser = { ...currentUser, passwordHash: newPassword, mustChangePassword: false };
+      setCurrentUser(updatedUser);
+      localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(updatedUser));
+
+      // 2. Update User List
+      const updatedUsers = users.map(u => u.username === currentUser.username ? updatedUser : u);
+      setUsers(updatedUsers);
+      saveData(STORAGE_KEYS.USERS, updatedUsers);
+
+      alert("Đổi mật khẩu thành công!");
   };
 
   // --- HANDLERS ---
@@ -144,7 +166,6 @@ const App: React.FC = () => {
   const handleSaveBooking = (bookingData: Partial<Booking>) => {
     if (!currentUser) return;
 
-    // Copy current list to avoid mutation issues
     let updatedBookings = [...bookings];
     let newBookingId = bookingData.id;
 
@@ -180,13 +201,10 @@ const App: React.FC = () => {
         updatedBookings = [...updatedBookings, newBooking];
     }
     
-    // Save Bookings
     setBookings(updatedBookings);
     saveData(STORAGE_KEYS.BOOKINGS, updatedBookings);
 
-    // Auto update room status Logic
     if (!bookingData.id || (bookingData.id && !bookings.find(b => b.id === bookingData.id))) {
-        // Only on create
         const now = new Date();
         const checkIn = new Date(bookingData.checkIn || '');
         if (Math.abs(now.getTime() - checkIn.getTime()) < 3600000) { 
@@ -219,39 +237,87 @@ const App: React.FC = () => {
      }
   };
 
-  // Collaborator Handlers
+  // Collaborator Handlers (Sync with User Accounts)
   const handleSaveCollaborator = (collabData: Partial<Collaborator>) => {
     if (currentUser?.role !== UserRole.ADMIN) {
         alert("Chỉ Admin mới có quyền quản lý nhân viên!");
         return;
     }
 
+    // 1. Update Collaborator List
     let updatedCollaborators;
+    let collabId = collabData.id;
+
     if (collabData.id) {
         updatedCollaborators = collaborators.map(c => c.id === collabData.id ? { ...c, ...collabData } as Collaborator : c);
     } else {
+        collabId = String(Date.now());
         const newCollab: Collaborator = {
-            id: String(Date.now()),
+            id: collabId,
             name: collabData.name || 'New Staff',
             role: collabData.role || UserRole.STAFF,
             color: collabData.color || '#cccccc',
             commissionRate: collabData.commissionRate || 0,
             phone: collabData.phone || '',
-            email: collabData.email || ''
+            email: collabData.email || '',
+            username: collabData.username || ''
         };
         updatedCollaborators = [...collaborators, newCollab];
     }
     setCollaborators(updatedCollaborators);
     saveData(STORAGE_KEYS.COLLABORATORS, updatedCollaborators);
+
+    // 2. Update/Create User Account (Authentication)
+    if (collabData.username && collabData.password) {
+        let updatedUsers = [...users];
+        const existingUserIndex = users.findIndex(u => u.username === collabData.username);
+
+        if (existingUserIndex >= 0) {
+            // Update existing user (reset password if provided)
+            updatedUsers[existingUserIndex] = {
+                ...updatedUsers[existingUserIndex],
+                passwordHash: collabData.password,
+                mustChangePassword: true // Force change on manual reset
+            };
+        } else {
+            // Create new user
+            const newUser: User = {
+                id: collabId || '',
+                name: collabData.name || '',
+                role: collabData.role || UserRole.STAFF,
+                color: collabData.color || '#cccccc',
+                commissionRate: collabData.commissionRate || 0,
+                username: collabData.username,
+                passwordHash: collabData.password,
+                mustChangePassword: true, // Force change for new user
+                phone: collabData.phone,
+                email: collabData.email
+            };
+            updatedUsers = [...updatedUsers, newUser];
+        }
+        setUsers(updatedUsers);
+        saveData(STORAGE_KEYS.USERS, updatedUsers);
+    }
   };
 
   const handleDeleteCollaborator = (id: string) => {
     if (currentUser?.role !== UserRole.ADMIN) return;
     
-    if (window.confirm('Xóa nhân viên này? Dữ liệu liên quan có thể bị ảnh hưởng.')) {
+    if (window.confirm('Xóa nhân viên này? Tài khoản đăng nhập tương ứng cũng sẽ bị xóa.')) {
+        // Find collab to get username
+        const collab = collaborators.find(c => c.id === id);
+        
+        // Remove Collaborator
         const updatedCollaborators = collaborators.filter(c => c.id !== id);
         setCollaborators(updatedCollaborators);
         saveData(STORAGE_KEYS.COLLABORATORS, updatedCollaborators);
+
+        // Remove User
+        if (collab && collab.username) {
+            const updatedUsers = users.filter(u => u.username !== collab.username);
+            setUsers(updatedUsers);
+            saveData(STORAGE_KEYS.USERS, updatedUsers);
+        }
     }
   };
 
@@ -293,6 +359,11 @@ const App: React.FC = () => {
   // --- RENDER ---
   const renderContent = () => {
     if (!currentUser) return null;
+
+    // Check force password change
+    if (currentUser.mustChangePassword) {
+        return <ChangePassword onPasswordChange={handleChangePassword} onLogout={handleLogout} />;
+    }
 
     switch (activeTab) {
       case 'dashboard':
@@ -350,27 +421,31 @@ const App: React.FC = () => {
   };
 
   if (!currentUser) {
-    return <Login onLogin={handleLogin} />;
+    return <Login onLogin={handleLogin} users={users} />;
   }
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-50 font-sans">
-      <Sidebar 
-        activeTab={activeTab} 
-        setActiveTab={setActiveTab} 
-        isOpen={isSidebarOpen} 
-        toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
-        currentUser={currentUser}
-        onLogout={handleLogout}
-      />
+      {!currentUser.mustChangePassword && (
+          <Sidebar 
+            activeTab={activeTab} 
+            setActiveTab={setActiveTab} 
+            isOpen={isSidebarOpen} 
+            toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+            currentUser={currentUser}
+            onLogout={handleLogout}
+          />
+      )}
 
-      <main className={`flex-1 transition-all duration-300 ease-in-out overflow-y-auto ${isSidebarOpen ? 'ml-64' : 'ml-20'}`}>
-        <header className="bg-white border-b border-gray-200 sticky top-0 z-40 px-6 py-3 flex items-center justify-between lg:hidden">
-            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 rounded-md hover:bg-gray-100">
-                <Menu size={24} />
-            </button>
-            <span className="font-bold text-gray-800">Hotel Pro</span>
-        </header>
+      <main className={`flex-1 transition-all duration-300 ease-in-out overflow-y-auto ${(!currentUser.mustChangePassword && isSidebarOpen) ? 'ml-64' : (!currentUser.mustChangePassword ? 'ml-20' : 'ml-0')}`}>
+        {!currentUser.mustChangePassword && (
+            <header className="bg-white border-b border-gray-200 sticky top-0 z-40 px-6 py-3 flex items-center justify-between lg:hidden">
+                <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 rounded-md hover:bg-gray-100">
+                    <Menu size={24} />
+                </button>
+                <span className="font-bold text-gray-800">Hotel Pro</span>
+            </header>
+        )}
 
         <div className="p-6 max-w-[1920px] mx-auto">
           {renderContent()}

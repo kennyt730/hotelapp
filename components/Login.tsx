@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { User, UserRole } from '../types';
-import { mockUsers } from '../services/mockData';
 import { Hotel, Lock, User as UserIcon } from 'lucide-react';
 
 interface LoginProps {
   onLogin: (user: User) => void;
+  users: User[]; // Login now accepts users list from App
 }
 
-const Login: React.FC<LoginProps> = ({ onLogin }) => {
+const Login: React.FC<LoginProps> = ({ onLogin, users }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -16,9 +16,8 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
     e.preventDefault();
     setError('');
 
-    // Simulate authentication logic
-    // In production, compare hashed passwords
-    const user = mockUsers.find(u => u.username === username && u.passwordHash === password);
+    // Authentication logic
+    const user = users.find(u => u.username === username && u.passwordHash === password);
 
     if (user) {
       onLogin(user);

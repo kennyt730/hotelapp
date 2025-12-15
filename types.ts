@@ -52,11 +52,15 @@ export interface Collaborator {
   commissionRate: number;
   phone?: string;
   email?: string;
+  // Optional fields for UI form handling
+  username?: string; 
+  password?: string;
 }
 
 export interface User extends Collaborator {
   username: string;
   passwordHash: string; // Trong thực tế sẽ lưu hash, ở đây demo lưu plain hoặc simple hash
+  mustChangePassword?: boolean; // Cờ bắt buộc đổi mật khẩu
 }
 
 export interface Expense {
