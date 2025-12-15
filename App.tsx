@@ -166,6 +166,39 @@ const App: React.FC = () => {
   const handleSaveBooking = (bookingData: Partial<Booking>) => {
     if (!currentUser) return;
 
+    // --- VALIDATION LOGIC START ---
+    const newCheckIn = new Date(bookingData.checkIn || '').getTime();
+    const newCheckOut = new Date(bookingData.checkOut || '').getTime();
+
+    if (newCheckIn >= newCheckOut) {
+        alert("Thời gian check-in phải trước thời gian check-out!");
+        return;
+    }
+
+    // Check for overlap
+    const hasOverlap = bookings.some(existingBooking => {
+        // Skip self if editing
+        if (bookingData.id && existingBooking.id === bookingData.id) return false;
+
+        // Check facility and room match
+        if (existingBooking.facilityName !== bookingData.facilityName || 
+            existingBooking.roomCode !== bookingData.roomCode) {
+            return false;
+        }
+
+        // Logic: (StartA < EndB) && (EndA > StartB)
+        const existingCheckIn = new Date(existingBooking.checkIn).getTime();
+        const existingCheckOut = new Date(existingBooking.checkOut).getTime();
+
+        return newCheckIn < existingCheckOut && newCheckOut > existingCheckIn;
+    });
+
+    if (hasOverlap) {
+        alert(`Phòng ${bookingData.roomCode} tại ${bookingData.facilityName} đã có khách trong khoảng thời gian này! Vui lòng chọn thời gian khác hoặc phòng khác.`);
+        return;
+    }
+    // --- VALIDATION LOGIC END ---
+
     let updatedBookings = [...bookings];
     let newBookingId = bookingData.id;
 
