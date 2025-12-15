@@ -374,7 +374,6 @@ const Bookings: React.FC<BookingsProps> = ({ bookings, rooms, collaborators, onS
                       className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
                       value={formData.totalPrice}
                       onChange={e => setFormData({...formData, totalPrice: Number(e.target.value)})}
-                      disabled={currentUser.role === UserRole.STAFF} // Staff restriction
                     />
                  </div>
                  <div>
