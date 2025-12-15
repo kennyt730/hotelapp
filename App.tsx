@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import Bookings from './components/Bookings';
 import Rooms from './components/Rooms';
+import Collaborators from './components/Collaborators';
 import { Booking, Room, Collaborator, RoomStatus } from './types';
 import { mockBookings, mockRooms, mockCollaborators } from './services/mockData';
 import { Menu } from 'lucide-react';
@@ -31,16 +32,51 @@ const App: React.FC = () => {
     ));
   };
 
+  const handleAddBooking = (newBookingData: Partial<Booking>) => {
+    const newBooking: Booking = {
+        id: `BK${Date.now()}`,
+        createdDate: new Date().toISOString(),
+        facilityName: newBookingData.facilityName || '',
+        roomCode: newBookingData.roomCode || '',
+        customerName: newBookingData.customerName || 'Khách lẻ',
+        customerPhone: newBookingData.customerPhone || '',
+        checkIn: newBookingData.checkIn || new Date().toISOString(),
+        checkOut: newBookingData.checkOut || new Date().toISOString(),
+        totalPrice: newBookingData.totalPrice || 0,
+        paidAmount: 0,
+        status: 'Confirmed',
+        collaboratorName: newBookingData.collaboratorName || '',
+        payments: [],
+        note: ''
+    };
+    
+    setBookings(prev => [...prev, newBooking]);
+    // Optional: Auto update room status to OCCUPIED if check-in is now
+    const now = new Date();
+    const checkIn = new Date(newBooking.checkIn);
+    if (Math.abs(now.getTime() - checkIn.getTime()) < 3600000) { // within 1 hour
+         const room = rooms.find(r => r.facilityName === newBooking.facilityName && r.code === newBooking.roomCode);
+         if (room) handleRoomStatusChange(room.id, RoomStatus.OCCUPIED);
+    }
+  };
+
   const renderContent = () => {
     switch (activeTab) {
       case 'dashboard':
         return <Dashboard bookings={bookings} rooms={rooms} />;
       case 'bookings':
-        return <Bookings bookings={bookings} rooms={rooms} collaborators={collaborators} />;
+        return (
+            <Bookings 
+                bookings={bookings} 
+                rooms={rooms} 
+                collaborators={collaborators} 
+                onAddBooking={handleAddBooking}
+            />
+        );
       case 'rooms':
         return <Rooms rooms={rooms} onStatusChange={handleRoomStatusChange} />;
       case 'collaborators':
-        return <div className="p-8 text-center text-gray-500">Quản lý nhân viên (Đang phát triển)</div>;
+        return <Collaborators collaborators={collaborators} />;
       case 'expenses':
         return <div className="p-8 text-center text-gray-500">Quản lý chi phí (Đang phát triển)</div>;
       case 'reports':

@@ -1,35 +1,43 @@
 import React, { useState } from 'react';
 import { Booking, Room, Collaborator } from '../types';
-import { Calendar, List, Filter, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { Calendar, List, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 
 interface BookingsProps {
   bookings: Booking[];
   rooms: Room[];
   collaborators: Collaborator[];
+  onAddBooking: (newBooking: Partial<Booking>) => void;
 }
 
-const Bookings: React.FC<BookingsProps> = ({ bookings, rooms, collaborators }) => {
+const Bookings: React.FC<BookingsProps> = ({ bookings, rooms, collaborators, onAddBooking }) => {
   const [viewMode, setViewMode] = useState<'timeline' | 'table'>('timeline');
   const [currentDate, setCurrentDate] = useState(new Date());
+  
+  // Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    customerName: '',
+    customerPhone: '',
+    roomCode: rooms[0]?.code || '',
+    facilityName: rooms[0]?.facilityName || '',
+    checkIn: new Date().toISOString().slice(0, 16), // Format for datetime-local
+    checkOut: new Date(new Date().getTime() + 24*60*60*1000).toISOString().slice(0, 16),
+    totalPrice: 0,
+    paidAmount: 0,
+    collaboratorName: collaborators[0]?.name || ''
+  });
 
   // --- Timeline Logic Helper ---
-  // Create a grid of hours. 24 hours * 1 day view for simplicity in this demo, 
-  // but scalable to weekly.
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
   const getBookingPosition = (checkIn: string, checkOut: string) => {
     const start = new Date(checkIn);
     const end = new Date(checkOut);
-    
-    // Normalize to current view day (simplified)
     const startHour = start.getHours() + (start.getMinutes() / 60);
     const endHour = end.getHours() + (end.getMinutes() / 60);
-    
-    // Calculate width and left position based on percentage of 24h
     const left = (startHour / 24) * 100;
     const width = ((endHour - startHour) / 24) * 100;
-    
-    return { left: `${left}%`, width: `${Math.max(width, 1)}%` }; // Min width 1%
+    return { left: `${left}%`, width: `${Math.max(width, 1)}%` };
   };
 
   const getCollaboratorColor = (name: string) => {
@@ -37,8 +45,22 @@ const Bookings: React.FC<BookingsProps> = ({ bookings, rooms, collaborators }) =
     return c ? c.color : '#3782f4';
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onAddBooking({
+      ...formData,
+      checkIn: new Date(formData.checkIn).toISOString(),
+      checkOut: new Date(formData.checkOut).toISOString(),
+      status: 'Confirmed',
+      payments: []
+    });
+    setIsModalOpen(false);
+    // Reset minimal form data needed
+    setFormData(prev => ({ ...prev, customerName: '', customerPhone: '' }));
+  };
+
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 h-full flex flex-col">
+    <div className="bg-white rounded-xl shadow-sm border border-gray-200 h-full flex flex-col relative">
       {/* Header Controls */}
       <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2 bg-gray-100 p-1 rounded-lg">
@@ -75,12 +97,15 @@ const Bookings: React.FC<BookingsProps> = ({ bookings, rooms, collaborators }) =
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input 
               type="text" 
-              placeholder="Tìm khách hàng, phòng..." 
+              placeholder="Tìm khách hàng..." 
               className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
             />
           </div>
           
-          <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+          <button 
+            onClick={() => setIsModalOpen(true)}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+          >
             + Thêm
           </button>
         </div>
@@ -119,7 +144,7 @@ const Bookings: React.FC<BookingsProps> = ({ bookings, rooms, collaborators }) =
                     <span className={`px-2 py-1 rounded-full text-xs font-medium ${
                         booking.paidAmount >= booking.totalPrice ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
                     }`}>
-                        {booking.paidAmount >= booking.totalPrice ? 'Đã thanh toán' : 'Còn nợ'}
+                        {booking.paidAmount >= booking.totalPrice ? 'Đã TT' : 'Còn nợ'}
                     </span>
                   </td>
                 </tr>
@@ -153,12 +178,9 @@ const Bookings: React.FC<BookingsProps> = ({ bookings, rooms, collaborators }) =
                             }`} title={room.status}></span>
                         </div>
                         <div className="relative h-full w-full bg-gray-50/30">
-                             {/* Grid Lines */}
                             {hours.map(h => (
                                 <div key={h} className="absolute top-0 bottom-0 border-l border-dashed border-gray-200" style={{ left: `${(h/24)*100}%` }}></div>
                             ))}
-
-                            {/* Booking Bars */}
                             {roomBookings.map(booking => {
                                 const style = getBookingPosition(booking.checkIn, booking.checkOut);
                                 const color = getCollaboratorColor(booking.collaboratorName);
@@ -184,6 +206,133 @@ const Bookings: React.FC<BookingsProps> = ({ bookings, rooms, collaborators }) =
           </div>
         )}
       </div>
+
+      {/* ADD BOOKING MODAL */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+              <h3 className="text-lg font-bold text-gray-800">Tạo đặt phòng mới</h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                <X size={20} />
+              </button>
+            </div>
+            
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                 <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Khách hàng</label>
+                    <input 
+                      required
+                      type="text" 
+                      className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={formData.customerName}
+                      onChange={e => setFormData({...formData, customerName: e.target.value})}
+                    />
+                 </div>
+                 <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Số điện thoại</label>
+                    <input 
+                      required
+                      type="text" 
+                      className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={formData.customerPhone}
+                      onChange={e => setFormData({...formData, customerPhone: e.target.value})}
+                    />
+                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                 <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Cơ sở</label>
+                    <select 
+                        className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={formData.facilityName}
+                        onChange={e => setFormData({...formData, facilityName: e.target.value})}
+                    >
+                        {[...new Set(rooms.map(r => r.facilityName))].map(f => (
+                            <option key={f} value={f}>{f}</option>
+                        ))}
+                    </select>
+                 </div>
+                 <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Phòng</label>
+                    <select 
+                        className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={formData.roomCode}
+                        onChange={e => setFormData({...formData, roomCode: e.target.value})}
+                    >
+                        {rooms.filter(r => r.facilityName === formData.facilityName).map(r => (
+                            <option key={r.id} value={r.code}>{r.code}</option>
+                        ))}
+                    </select>
+                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                 <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Check-in</label>
+                    <input 
+                      type="datetime-local" 
+                      className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={formData.checkIn}
+                      onChange={e => setFormData({...formData, checkIn: e.target.value})}
+                    />
+                 </div>
+                 <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Check-out</label>
+                    <input 
+                      type="datetime-local" 
+                      className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={formData.checkOut}
+                      onChange={e => setFormData({...formData, checkOut: e.target.value})}
+                    />
+                 </div>
+              </div>
+
+               <div className="grid grid-cols-2 gap-4">
+                 <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Tổng tiền (VNĐ)</label>
+                    <input 
+                      type="number" 
+                      className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                      value={formData.totalPrice}
+                      onChange={e => setFormData({...formData, totalPrice: Number(e.target.value)})}
+                    />
+                 </div>
+                 <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Người tạo</label>
+                    <select 
+                        className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        value={formData.collaboratorName}
+                        onChange={e => setFormData({...formData, collaboratorName: e.target.value})}
+                    >
+                        {collaborators.map(c => (
+                            <option key={c.id} value={c.name}>{c.name}</option>
+                        ))}
+                    </select>
+                 </div>
+              </div>
+
+              <div className="pt-4 flex items-center justify-end gap-3">
+                 <button 
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-4 py-2 text-gray-700 font-medium hover:bg-gray-100 rounded-lg transition-colors"
+                 >
+                    Hủy bỏ
+                 </button>
+                 <button 
+                    type="submit"
+                    className="px-4 py-2 bg-blue-600 text-white font-medium hover:bg-blue-700 rounded-lg shadow-sm transition-colors"
+                 >
+                    Lưu Booking
+                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
